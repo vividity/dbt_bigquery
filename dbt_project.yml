@@ -1,0 +1,46 @@
+name: 'bq_explore'
+version: '1.0.0'
+config-version: 2
+
+# This profile must exist in your profiles.yml (see profiles.yml in this repo or ~/.dbt/profiles.yml)
+# Note: the dbt project name cannot be 'dbt_bigquery' — that name is reserved by the BigQuery adapter.
+profile: 'dbt_bigquery'
+
+model-paths: ["models"]
+analysis-paths: ["analyses"]
+test-paths: ["tests"]
+seed-paths: ["seeds"]
+macro-paths: ["macros"]
+snapshot-paths: ["snapshots"]
+
+clean-targets:
+  - "target"
+  - "dbt_packages"
+
+models:
+  bq_explore:
+    staging:
+      +materialized: view
+    marts:
+      +materialized: table
+
+seeds:
+  bq_explore:
+    # Pin types so BigQuery loads the raw data deterministically.
+    raw_customers:
+      +column_types:
+        id: int64
+        first_name: string
+        last_name: string
+    raw_orders:
+      +column_types:
+        id: int64
+        user_id: int64
+        order_date: date
+        status: string
+    raw_payments:
+      +column_types:
+        id: int64
+        order_id: int64
+        payment_method: string
+        amount: int64

@@ -1,0 +1,8 @@
+[project]
+name = "dbt-bigquery-project"
+version = "0.1.0"
+description = "Exploring new dbt features with BigQuery"
+requires-python = ">=3.10,<3.13"
+dependencies = [
+    "dbt-bigquery>=1.11.3",
+]
