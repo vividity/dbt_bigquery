@@ -1,0 +1,85 @@
+version: 2
+
+models:
+  # ---------------------------------------------------------------------------
+  # Versioned + contracted dimension.
+  # `contract.enforced` makes dbt verify the model's output columns and data
+  # types match this spec at build time (a build fails if the SQL drifts).
+  # ---------------------------------------------------------------------------
+  - name: dim_customers
+    description: "Customer dimension enriched with order history. One row per customer."
+    latest_version: 2
+    config:
+      contract:
+        enforced: true
+    columns:
+      - name: customer_id
+        description: "Primary key."
+        data_type: int64
+        constraints:
+          - type: not_null
+        data_tests:
+          - unique
+          - not_null
+      - name: first_name
+        data_type: string
+      - name: last_name
+        data_type: string
+      - name: number_of_orders
+        description: "Lifetime count of orders placed by the customer."
+        data_type: int64
+      - name: first_ordered_at
+        description: "Timestamp of the customer's first order."
+        data_type: timestamp
+      - name: lifetime_amount_usd
+        description: "Total USD paid across all of the customer's orders (added in v2)."
+        data_type: numeric
+    versions:
+      # v1 predates lifetime_amount_usd, so it excludes that column.
+      - v: 1
+        columns:
+          - include: all
+            exclude: [lifetime_amount_usd]
+      - v: 2
+
+  # ---------------------------------------------------------------------------
+  # Microbatch incremental fact table.
+  # ---------------------------------------------------------------------------
+  - name: fct_orders
+    description: "One row per order with its total paid amount. Microbatch incremental, partitioned by day."
+    columns:
+      - name: order_id
+        description: "Primary key."
+        data_tests:
+          - unique
+          - not_null
+      - name: customer_id
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('stg_customers')
+                field: customer_id
+      - name: amount_usd
+        description: "Total USD paid for the order."
+
+unit_tests:
+  # Unit tests check model LOGIC against mocked inputs (no warehouse data needed
+  # for the fixtures). This validates the left join + coalesce in dim_customers v1.
+  - name: test_dim_customers_v1_order_rollup
+    description: "Customers with no orders get 0 / null; counts roll up correctly."
+    model: dim_customers
+    versions:
+      include: [1]
+    given:
+      - input: ref('stg_customers')
+        rows:
+          - {customer_id: 1, first_name: Alice, last_name: Anderson}
+          - {customer_id: 2, first_name: Bob, last_name: Brown}
+      - input: ref('stg_orders')
+        rows:
+          - {order_id: 10, customer_id: 1, ordered_at: "2018-01-01 00:00:00", order_status: completed}
+          - {order_id: 11, customer_id: 1, ordered_at: "2018-01-03 00:00:00", order_status: completed}
+    expect:
+      rows:
+        - {customer_id: 1, first_name: Alice, last_name: Anderson, number_of_orders: 2, first_ordered_at: "2018-01-01 00:00:00"}
+        - {customer_id: 2, first_name: Bob, last_name: Brown, number_of_orders: 0, first_ordered_at: null}

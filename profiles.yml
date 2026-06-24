@@ -1,0 +1,19 @@
+# Local dbt connection profile for BigQuery.
+# dbt looks for this in ~/.dbt/profiles.yml by default; this repo copy is picked up
+# by setting DBT_PROFILES_DIR=. (see CLAUDE.md). Do NOT commit real credentials.
+#
+# Auth: `method: oauth` uses your local gcloud Application Default Credentials.
+# Run `gcloud auth application-default login` once before using dbt.
+dbt_bigquery:
+  target: dev
+  outputs:
+    dev:
+      type: bigquery
+      method: oauth
+      project: "{{ env_var('DBT_BIGQUERY_PROJECT', 'your-gcp-project') }}"
+      dataset: "{{ env_var('DBT_BIGQUERY_DATASET', 'dbt_dev') }}"
+      location: "{{ env_var('DBT_BIGQUERY_LOCATION', 'US') }}"
+      threads: 4
+      priority: interactive
+      job_execution_timeout_seconds: 300
+      job_retries: 1
